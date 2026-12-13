@@ -29,7 +29,7 @@ class KVServer:
         self.port = port
         self.role = role
         self._sock: socket.socket | None = None
-        self._stop = threading.Event()
+        self._stop_event = threading.Event()
         self._thread: threading.Thread | None = None
 
     @property
@@ -50,7 +50,7 @@ class KVServer:
 
     def _accept_loop(self) -> None:
         assert self._sock is not None
-        while not self._stop.is_set():
+        while not self._stop_event.is_set():
             try:
                 conn, _ = self._sock.accept()
             except socket.timeout:
@@ -63,7 +63,7 @@ class KVServer:
         conn.settimeout(None)
         reader = conn.makefile("rb")
         try:
-            while not self._stop.is_set():
+            while not self._stop_event.is_set():
                 message = read_frame(reader)
                 if message is None:
                     break
@@ -131,7 +131,7 @@ class KVServer:
         target = self.engine.hub.register(since)
         try:
             conn.sendall(encode_frame({"ok": True, "result": {"streaming": True, "since": since}}))
-            while not self._stop.is_set():
+            while not self._stop_event.is_set():
                 try:
                     record = target.get(timeout=1.0)
                 except queue.Empty:
@@ -144,7 +144,7 @@ class KVServer:
             self.engine.hub.unregister(target)
 
     def stop(self) -> None:
-        self._stop.set()
+        self._stop_event.set()
         if self._sock is not None:
             try:
                 self._sock.close()

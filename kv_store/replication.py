@@ -76,20 +76,20 @@ class Follower(threading.Thread):
         self.reconnect_delay = reconnect_delay
         self.last_seq = engine.seq
         self.connected = threading.Event()
-        self._stop = threading.Event()
+        self._stop_event = threading.Event()
 
     def stop(self) -> None:
-        self._stop.set()
+        self._stop_event.set()
 
     def run(self) -> None:
-        while not self._stop.is_set():
+        while not self._stop_event.is_set():
             try:
                 with socket.create_connection((self.host, self.port), timeout=1.0) as sock:
                     sock.settimeout(1.0)
                     self.connected.set()
                     sock.sendall(encode_frame({"command": "REPLICA", "since": self.last_seq}))
                     reader = sock.makefile("rb")
-                    while not self._stop.is_set():
+                    while not self._stop_event.is_set():
                         try:
                             message = read_frame(reader)
                         except (ProtocolError, OSError):
@@ -112,4 +112,4 @@ class Follower(threading.Thread):
                 pass
             finally:
                 self.connected.clear()
-            self._stop.wait(self.reconnect_delay)
+            self._stop_event.wait(self.reconnect_delay)
